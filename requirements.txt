@@ -1,0 +1,57 @@
+# Iraqi Law AI Chatbot - Requirements
+# Core Framework
+fastapi==0.109.2
+uvicorn[standard]==0.27.1
+python-multipart==0.0.9
+
+# PDF Processing
+pymupdf==1.23.22
+pdfplumber==0.10.4
+
+# Arabic NLP
+camel-tools>=1.5.4
+
+# Embeddings & Vector Store
+sentence-transformers==2.3.1
+qdrant-client==1.7.3
+
+# RAG Framework
+langchain==0.1.9
+langchain-community==0.0.24
+
+# LLM Integration (for local models)
+transformers==4.38.1
+torch==2.2.0
+accelerate==0.27.2
+bitsandbytes==0.42.0
+
+# OCR (for future scanned documents)
+easyocr==1.7.1
+
+# Database & Caching
+redis==5.0.1
+asyncpg==0.29.0
+sqlalchemy==2.0.27
+
+# Utilities
+python-dotenv==1.0.1
+pydantic==2.6.1
+pydantic-settings==2.2.1
+httpx==0.26.0
+aiofiles==23.2.1
+tqdm==4.66.2
+
+# Arabic text processing
+arabic-reshaper==3.0.0
+python-bidi==0.4.2
+
+# Frontend (Streamlit for prototype)
+streamlit==1.31.1
+
+# Testing
+pytest==8.0.1
+pytest-asyncio==0.23.5
+
+# Logging & Monitoring
+loguru==0.7.2
+anthropic>=0.18.0

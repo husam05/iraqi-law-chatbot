@@ -1,0 +1,130 @@
+# Iraqi Law Chatbot - Docker Compose
+version: '3.8'
+
+services:
+  # Main API service
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: iraqi-law-api
+    ports:
+      - "127.0.0.1:8002:8000"
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - DEBUG=false
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - QDRANT_COLLECTION=iraqi_laws
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - EMBEDDING_MODEL=intfloat/multilingual-e5-large
+      - EMBEDDING_DIMENSION=1024
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./persistent/model_cache:/home/appuser/.cache
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - iraqi-law-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 8G
+        reservations:
+          memory: 4G
+
+  # Streamlit frontend
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: iraqi-law-frontend
+    volumes:
+      - ./.streamlit/config.toml:/app/.streamlit/config.toml:ro
+    command: streamlit run frontend/app.py --server.port 8501 --server.address 0.0.0.0 --server.headless true
+    ports:
+      - "127.0.0.1:8502:8501"
+    environment:
+      - API_BASE_URL=http://api:8000
+    depends_on:
+      - api
+    networks:
+      - iraqi-law-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/healthz"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10s
+      retries: 3
+
+  # Qdrant vector database - persistent bind mount to host filesystem
+  qdrant:
+    image: qdrant/qdrant:v1.7.4
+    container_name: iraqi-law-qdrant
+    ports:
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
+    volumes:
+      - ./persistent/qdrant:/qdrant/storage
+    environment:
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - iraqi-law-net
+    restart: unless-stopped
+
+  # Redis cache - persistent bind mount to host filesystem
+  redis:
+    image: redis:7-alpine
+    container_name: iraqi-law-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./persistent/redis:/data
+    command: redis-server --appendonly yes --save 60 1 --save 300 10
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - iraqi-law-net
+    restart: unless-stopped
+
+  # Nginx reverse proxy (optional, for production)
+  nginx:
+    image: nginx:alpine
+    container_name: iraqi-law-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - api
+      - frontend
+    networks:
+      - iraqi-law-net
+    restart: unless-stopped
+    profiles:
+      - production
+
+networks:
+  iraqi-law-net:
+    driver: bridge
+
+volumes: {}
